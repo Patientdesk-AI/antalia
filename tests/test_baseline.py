@@ -18,7 +18,14 @@ from turkish_tts.baseline import (
     prepare_target_speaker_data,
     prepare_voicedata_adaptation_data,
 )
-from turkish_tts.manifests import ClipRecord, CollectionFormat, RightsState, write_jsonl
+from turkish_tts.manifests import ClipRecord, CollectionFormat, RightsState, compact_sorted_json, write_jsonl
+
+
+def test_feature_cache_keeps_existing_fingerprint_for_small_floats() -> None:
+    config = {"pitch": [{"threshold": 1e-5, "name": "eşik"}], "energy": 1e-7}
+    # These are the exact bytes hashed in feature-inputs.json and feature-report.json before the upgrade.
+    expected = '{"energy":1e-7,"pitch":[{"name":"eşik","threshold":0.00001}]}'.encode()
+    assert compact_sorted_json(config) == expected
 
 
 def test_architecture_decision_excludes_noncommercial_weights() -> None:

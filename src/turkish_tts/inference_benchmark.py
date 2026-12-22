@@ -334,7 +334,7 @@ def vocoder_provenance(vocoder_dir: Path) -> dict[str, Any]:
         )
     if not files:
         raise ValueError(f"vocoder directory contains no files: {vocoder_dir}")
-    manifest_digest = hashlib.sha256(compact_sorted_json(files).encode()).hexdigest()
+    manifest_digest = hashlib.sha256(compact_sorted_json(files)).hexdigest()
     return {
         "path": str(vocoder_dir),
         "files": files,

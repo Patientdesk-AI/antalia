@@ -6,11 +6,20 @@ from enum import StrEnum
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic_core import to_json
 
 
-def compact_sorted_json(payload: object) -> str:
-    """Keep manifests and their fingerprints independent of dictionary insertion order."""
-    return json.dumps(payload, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))
+def _ordered(value: object) -> object:
+    if isinstance(value, dict):
+        return {key: _ordered(value[key]) for key in sorted(value)}
+    if isinstance(value, (list, tuple)):
+        return [_ordered(item) for item in value]
+    return value
+
+
+def compact_sorted_json(payload: object) -> bytes:
+    """Preserve the UTF-8 bytes and float spelling used by existing feature caches."""
+    return to_json(_ordered(payload), inf_nan_mode="null")
 
 
 def write_export_summary(path: Path, summary: dict[str, object]) -> None:
