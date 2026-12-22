@@ -2,6 +2,7 @@ from __future__ import annotations
 
 # ruff: noqa: RUF001 -- Turkish model output and fixture text can contain dotless i
 import hashlib
+import json
 import math
 import mimetypes
 import re
@@ -14,7 +15,6 @@ from typing import Any, Protocol
 import httpx
 import jiwer
 import numpy as np
-import orjson
 import soundfile as sf
 
 from turkish_tts.audio import analyze_signal, sha256_file, signal_quality_reasons
@@ -636,7 +636,7 @@ def _transcribe_parent(
         return transcriber.transcribe(Path(parent.audio_path))
     cache_path = cache_dir / f"{parent.clip_id}.json"
     if cache_path.is_file():
-        payload = orjson.loads(cache_path.read_bytes())
+        payload = json.loads(cache_path.read_bytes())
         if (
             isinstance(payload, dict)
             and payload.get("model_name") == transcriber.model_name
@@ -661,7 +661,9 @@ def _transcribe_parent(
         "words": [asdict(word) for word in transcript.words],
     }
     temporary_path = cache_path.with_suffix(".json.part")
-    temporary_path.write_bytes(orjson.dumps(payload))
+    temporary_path.write_text(
+        json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8"
+    )
     temporary_path.replace(cache_path)
     return transcript
 

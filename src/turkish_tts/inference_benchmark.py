@@ -13,10 +13,10 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import orjson
 import soundfile as sf
 
 from turkish_tts.audio import analyze_signal
+from turkish_tts.manifests import compact_sorted_json
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +41,7 @@ class InferenceBenchmarkPlan:
 
     @classmethod
     def load(cls, path: Path) -> InferenceBenchmarkPlan:
-        payload = orjson.loads(path.read_bytes())
+        payload = json.loads(path.read_bytes())
         raw_scenarios = payload.get("scenarios") if isinstance(payload, dict) else None
         if not isinstance(raw_scenarios, list) or not raw_scenarios:
             raise ValueError("benchmark plan must contain scenarios")
@@ -334,7 +334,7 @@ def vocoder_provenance(vocoder_dir: Path) -> dict[str, Any]:
         )
     if not files:
         raise ValueError(f"vocoder directory contains no files: {vocoder_dir}")
-    manifest_digest = hashlib.sha256(orjson.dumps(files, option=orjson.OPT_SORT_KEYS)).hexdigest()
+    manifest_digest = hashlib.sha256(compact_sorted_json(files).encode()).hexdigest()
     return {
         "path": str(vocoder_dir),
         "files": files,

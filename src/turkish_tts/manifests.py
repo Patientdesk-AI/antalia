@@ -5,8 +5,12 @@ from collections.abc import Iterable, Iterator
 from enum import StrEnum
 from pathlib import Path
 
-import orjson
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def compact_sorted_json(payload: object) -> str:
+    """Keep manifests and their fingerprints independent of dictionary insertion order."""
+    return json.dumps(payload, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))
 
 
 def write_export_summary(path: Path, summary: dict[str, object]) -> None:
@@ -66,7 +70,7 @@ def iter_jsonl(path: Path) -> Iterator[ClipRecord]:
             if not line.strip():
                 continue
             try:
-                yield ClipRecord.model_validate(orjson.loads(line))
+                yield ClipRecord.model_validate_json(line)
             except Exception as error:
                 raise ValueError(f"invalid manifest row at {path}:{line_number}") from error
 
@@ -74,8 +78,8 @@ def iter_jsonl(path: Path) -> Iterator[ClipRecord]:
 def write_jsonl(path: Path, records: Iterable[ClipRecord]) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     count = 0
-    with path.open("wb") as handle:
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
         for record in records:
-            handle.write(orjson.dumps(record.model_dump(mode="json"), option=orjson.OPT_APPEND_NEWLINE))
+            handle.write(record.model_dump_json() + "\n")
             count += 1
     return count

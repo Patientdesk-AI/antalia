@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import orjson
 import pyarrow as pa  # type: ignore[import-untyped]
 from datasets import Dataset  # type: ignore[import-untyped]
 from numpy.typing import NDArray
@@ -47,7 +46,7 @@ def _speaker_map(path: Path) -> dict[str, str]:
     mapping: dict[str, str] = {}
     with path.open("rb") as handle:
         for line_number, line in enumerate(handle, start=1):
-            row = orjson.loads(line)
+            row = json.loads(line)
             audio_path = str(row.get("audio_path", ""))
             speaker = str(row.get("speaker_id", ""))
             if not audio_path or not speaker:
