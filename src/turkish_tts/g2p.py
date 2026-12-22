@@ -114,5 +114,5 @@ def turkish_g2p_symbols() -> list[str]:
     symbols = {"ː", "ŋ"}
     for value in _SIMPLE_MAP.values():
         symbols.update(value)
-    symbols.update(("c", "ɟ", "ɫ", "k", "s", "l"))
+    symbols.update(("c", "ɟ", "ɡ", "ɫ", "k", "s", "l"))
     return sorted(symbols)

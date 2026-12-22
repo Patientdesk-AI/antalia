@@ -65,3 +65,12 @@ def test_punctuation_does_not_bypass_conversion() -> None:
 
     spoken = turkish_g2p("Özge, Iğdır'a geçti. Ulaştı mı?")
     assert not set(spoken) & set("çğışöü"), f"raw Turkish graphemes leaked into IPA: {spoken}"
+
+
+def test_plain_g_before_back_vowel_is_in_symbol_inventory() -> None:
+    symbols = set(turkish_g2p_symbols())
+    assert turkish_g2p("gar") == "ɡaɾ"
+    assert "ɡ" in turkish_g2p("gazete")
+    for word in ("gar", "gazete", "grup", "gol", "dağ", "göl"):
+        missing = set(turkish_g2p(word)) - symbols
+        assert not missing, f"{word!r} emits symbols missing from inventory: {missing}"
