@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import json
 import platform
 import re
 import shutil
@@ -12,10 +13,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Literal, cast
 
-import orjson
 from pydantic import BaseModel, ConfigDict, Field
 
-from turkish_tts.manifests import ClipRecord, CollectionFormat, RightsState, iter_jsonl
+from turkish_tts.manifests import ClipRecord, CollectionFormat, RightsState, compact_sorted_json, iter_jsonl
 from turkish_tts.normalize import (
     normalize_for_asr_comparison,
     normalize_for_model,
@@ -122,7 +122,7 @@ def load_evaluation_suite(path: Path) -> list[EvaluationPrompt]:
             if not line.strip():
                 continue
             try:
-                prompts.append(EvaluationPrompt.model_validate(orjson.loads(line)))
+                prompts.append(EvaluationPrompt.model_validate_json(line))
             except Exception as error:
                 raise ValueError(f"invalid evaluation prompt at {path}:{line_number}") from error
     ids = [prompt.id for prompt in prompts]
@@ -140,7 +140,7 @@ def assert_evaluation_excluded(prompts: Sequence[EvaluationPrompt], training_man
     for manifest in training_manifests:
         with manifest.open("rb") as handle:
             for line in handle:
-                row = orjson.loads(line)
+                row = json.loads(line)
                 if not isinstance(row, dict):
                     raise ValueError(f"invalid manifest row at {manifest}")
                 text = (
@@ -446,7 +446,7 @@ def prepare_voicedata_adaptation_data(
         path = candidate_dataset_dir / f"{target_dataset_version}.{split}.jsonl"
         with path.open("rb") as handle:
             for line in handle:
-                row = orjson.loads(line)
+                row = json.loads(line)
                 parent_id = row.get("parent_clip_id")
                 if isinstance(parent_id, str) and parent_id:
                     existing = fixed_parent_splits.setdefault(parent_id, split)
@@ -548,7 +548,7 @@ def prepare_fastpitch_features(
         raise ValueError("num_workers must be positive")
     cfg = OmegaConf.load(config_path)
     feature_config = OmegaConf.to_container(cfg.featurizers, resolve=True)
-    feature_config_sha256 = hashlib.sha256(orjson.dumps(feature_config, option=orjson.OPT_SORT_KEYS)).hexdigest()
+    feature_config_sha256 = hashlib.sha256(compact_sorted_json(feature_config).encode()).hexdigest()
     manifests = [dataset_dir / f"{dataset_version}.{split}.jsonl" for split in ("train", "validation", "test")]
     fingerprint = {
         "feature_config_sha256": feature_config_sha256,
@@ -556,13 +556,13 @@ def prepare_fastpitch_features(
     }
     report_path = feature_dir / "feature-report.json"
     if report_path.is_file():
-        existing = orjson.loads(report_path.read_bytes())
+        existing = json.loads(report_path.read_bytes())
         if isinstance(existing, dict) and existing.get("inputs") == fingerprint:
             return report_path
         shutil.rmtree(feature_dir)
     elif feature_dir.is_dir():
         marker_path = feature_dir / "feature-inputs.json"
-        marker = orjson.loads(marker_path.read_bytes()) if marker_path.is_file() else None
+        marker = json.loads(marker_path.read_bytes()) if marker_path.is_file() else None
         if marker != fingerprint:
             shutil.rmtree(feature_dir)
 
@@ -641,12 +641,12 @@ def train_fastpitch_candidate(
         {
             str(row.get("speaker") or "unknown")
             for manifest in (train_manifest, validation_manifest)
-            for row in (orjson.loads(line) for line in manifest.open("rb"))
+            for row in (json.loads(line) for line in manifest.open("rb"))
         }
     )
     speaker_map_path = dataset_dir / f"{dataset_version}.speaker-map.json"
     if speaker_map_path.is_file():
-        existing_map = orjson.loads(speaker_map_path.read_bytes())
+        existing_map = json.loads(speaker_map_path.read_bytes())
         if not isinstance(existing_map, dict) or not existing_map:
             raise ValueError(f"invalid speaker map: {speaker_map_path}")
         unknown_speakers = [name for name in speaker_names if name not in existing_map]
@@ -941,7 +941,7 @@ def evaluate_fastpitch_synthesis(
     from turkish_tts.common_voice_prepare import TransformersWhisperBatchTranscriber
     from turkish_tts.quality_gates import SpeakerEmbedder
 
-    payload = orjson.loads(synthesis_report.read_bytes())
+    payload = json.loads(synthesis_report.read_bytes())
     if not isinstance(payload, dict) or not isinstance(payload.get("samples"), list):
         raise ValueError(f"invalid synthesis report: {synthesis_report}")
     run_version = payload.get("run_version")
@@ -1061,7 +1061,7 @@ def _load_speaker_reference_manifest(path: Path) -> list[ClipRecord]:
         for line_number, line in enumerate(handle, start=1):
             if not line.strip():
                 continue
-            row = orjson.loads(line)
+            row = json.loads(line)
             if not isinstance(row, dict):
                 raise ValueError(f"invalid speaker reference row at {path}:{line_number}")
             if "audio_filepath" not in row:
@@ -1111,14 +1111,15 @@ def _nemo_dataset_meta(manifest_path: Path, feature_dir: Path) -> dict[str, dict
 
 
 def _write_json_lines(path: Path, rows: Sequence[dict[str, object]]) -> None:
-    with path.open("wb") as handle:
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
         for row in rows:
-            handle.write(orjson.dumps(row, option=orjson.OPT_APPEND_NEWLINE | orjson.OPT_SORT_KEYS))
+            handle.write(compact_sorted_json(row) + "\n")
 
 
 def _write_json(path: Path, payload: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(orjson.dumps(payload, option=orjson.OPT_INDENT_2 | orjson.OPT_SORT_KEYS) + b"\n")
+    report = json.dumps(payload, ensure_ascii=False, allow_nan=False, indent=2, sort_keys=True)
+    path.write_text(report + "\n", encoding="utf-8", newline="\n")
 
 
 def _sha256_file(path: Path) -> str:

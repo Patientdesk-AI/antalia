@@ -10,7 +10,6 @@ from typing import Any, Protocol, cast, runtime_checkable
 
 import jiwer
 import numpy as np
-import orjson
 import soundfile as sf
 
 from turkish_tts.audio import analyze_signal, sha256_file, signal_quality_reasons
@@ -288,7 +287,7 @@ def transcribe_common_voice_with_checkpoints(
     _validate_asr_checkpoint(completed.values(), model_name=model_name)
     pending = [record for record in records if record.clip_id not in completed]
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-    with checkpoint_path.open("ab") as checkpoint:
+    with checkpoint_path.open("a", encoding="utf-8", newline="\n") as checkpoint:
         if isinstance(transcriber, BatchTranscriber):
             annotated_records = _iter_batch_asr_annotations(
                 pending,
@@ -368,7 +367,7 @@ def _checkpoint_annotations(
     completed: dict[str, ClipRecord],
 ) -> None:
     for completed_count, annotated in enumerate(records, start=1):
-        checkpoint.write(orjson.dumps(annotated.model_dump(mode="json"), option=orjson.OPT_APPEND_NEWLINE))
+        checkpoint.write(annotated.model_dump_json() + "\n")
         if completed_count % 100 == 0:
             checkpoint.flush()
         completed[annotated.clip_id] = annotated

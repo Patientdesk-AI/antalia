@@ -12,7 +12,6 @@ from typing import Any, Protocol, cast
 
 import jiwer
 import numpy as np
-import orjson
 import soundfile as sf
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -316,7 +315,7 @@ def run_whisper_pseudolabels(
             batch_size=batch_size,
         )
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-    with checkpoint_path.open("ab") as checkpoint:
+    with checkpoint_path.open("a", encoding="utf-8", newline="\n") as checkpoint:
         for offset in range(0, len(pending), batch_size):
             batch = pending[offset : offset + batch_size]
             eligible = [record for record in batch if not _quality_reasons(record)]
@@ -381,7 +380,7 @@ def run_ctc_consensus_and_alignment(
     if recognizer is None:
         recognizer = TurkishCtcRecognizer(token=token)
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-    with checkpoint_path.open("ab") as checkpoint:
+    with checkpoint_path.open("a", encoding="utf-8", newline="\n") as checkpoint:
         for offset in range(0, len(pending), batch_size):
             batch = pending[offset : offset + batch_size]
             eligible = [record for record in batch if not _quality_reasons(record) and record.transcript]
@@ -589,7 +588,7 @@ def _load_checkpoint(path: Path, *, stage: str) -> dict[str, ClipRecord]:
 
 
 def _append_checkpoint(checkpoint: Any, record: ClipRecord) -> None:
-    checkpoint.write(orjson.dumps(record.model_dump(mode="json"), option=orjson.OPT_APPEND_NEWLINE))
+    checkpoint.write(record.model_dump_json() + "\n")
     checkpoint.flush()
 
 

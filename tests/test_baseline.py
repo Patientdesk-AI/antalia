@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
-import orjson
 import pytest
 import soundfile as sf
 
@@ -75,7 +75,7 @@ def test_prepare_candidate_baseline_filters_and_separates_parent_recordings(tmp_
     assert result.parent_recordings == {"train": 1, "validation": 1, "test": 1}
     for split in ("train", "validation", "test"):
         manifest = output_dir / f"{BASELINE_DATASET_VERSION}.{split}.jsonl"
-        row = orjson.loads(manifest.read_bytes())
+        row = json.loads(manifest.read_bytes())
         assert row["speaker"] == "candidate-a"
         assert row["normalized_text"].startswith("aday sesi")
 
@@ -137,7 +137,7 @@ def test_prepare_target_speaker_data_filters_and_separates_parents(tmp_path: Pat
     assert result.sources == {"voicedata-turkish": 8}
     parents_by_split = {}
     for split, manifest in result.manifests.items():
-        rows = [orjson.loads(line) for line in Path(manifest).read_bytes().splitlines()]
+        rows = [json.loads(line) for line in Path(manifest).read_bytes().splitlines()]
         parents_by_split[split] = {str(row["parent_clip_id"]) for row in rows}
         assert {row["speaker"] for row in rows} == {"candidate-b"}
         assert {row["speaker_id"] for row in rows} == {target_speaker}
@@ -154,8 +154,8 @@ def test_prepare_voicedata_adaptation_uses_candidate_parent_splits(tmp_path: Pat
     records = []
     for split in ("train", "validation", "test"):
         parent_id = f"parent-{split}"
-        (candidate_dir / f"{BASELINE_DATASET_VERSION}.{split}.jsonl").write_bytes(
-            orjson.dumps({"parent_clip_id": parent_id}, option=orjson.OPT_APPEND_NEWLINE)
+        (candidate_dir / f"{BASELINE_DATASET_VERSION}.{split}.jsonl").write_text(
+            json.dumps({"parent_clip_id": parent_id}) + "\n", encoding="utf-8"
         )
         records.append(
             _record(
@@ -196,7 +196,7 @@ def test_prepare_voicedata_adaptation_uses_candidate_parent_splits(tmp_path: Pat
 
 def test_evaluation_suite_rejects_missing_category(tmp_path: Path) -> None:
     suite_path = tmp_path / "evaluation.jsonl"
-    suite_path.write_bytes(orjson.dumps({"id": "one", "category": "general", "text": "Başka bir cümle."}) + b"\n")
+    suite_path.write_text(json.dumps({"id": "one", "category": "general", "text": "Başka bir cümle."}) + "\n")
     with pytest.raises(ValueError, match="missing categories"):
         load_evaluation_suite(suite_path)
 
@@ -244,11 +244,7 @@ def _record(*, clip_id: str, audio_path: Path, parent_id: str, transcript: str) 
 
 
 def _write_evaluation_suite(path: Path) -> None:
-    with path.open("wb") as handle:
+    with path.open("w", encoding="utf-8") as handle:
         for index, category in enumerate(sorted(REQUIRED_EVALUATION_CATEGORIES)):
-            handle.write(
-                orjson.dumps(
-                    {"id": f"eval-{index}", "category": category, "text": f"Benzersiz değerlendirme cümlesi {index}."},
-                    option=orjson.OPT_APPEND_NEWLINE,
-                )
-            )
+            prompt = {"id": f"eval-{index}", "category": category, "text": f"Benzersiz değerlendirme cümlesi {index}."}
+            handle.write(json.dumps(prompt, ensure_ascii=False) + "\n")

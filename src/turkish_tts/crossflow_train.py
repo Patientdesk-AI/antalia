@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
-import orjson
 import soundfile as sf
 
 from turkish_tts.normalize import normalize_for_model, turkish_lower
@@ -105,7 +104,7 @@ class CrossFlowTrainConfig:
 
     @classmethod
     def load(cls, path: Path) -> CrossFlowTrainConfig:
-        payload = orjson.loads(path.read_bytes())
+        payload = json.loads(path.read_bytes())
         if not isinstance(payload, dict):
             raise ValueError(f"configuration must be an object: {path}")
         config = cls(**payload)
@@ -231,14 +230,14 @@ class CharacterTokenizer:
 
     @classmethod
     def load(cls, path: Path) -> CharacterTokenizer:
-        payload = orjson.loads(path.read_bytes())
+        payload = json.loads(path.read_bytes())
         if not isinstance(payload, list) or not all(isinstance(item, str) for item in payload):
             raise ValueError(f"invalid vocabulary: {path}")
         return cls(payload)
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(orjson.dumps(self.symbols, option=orjson.OPT_INDENT_2) + b"\n")
+        path.write_text(json.dumps(self.symbols, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     def encode(self, text: str) -> list[int]:
         unknown = self.symbol_to_id["<unk>"]
@@ -275,7 +274,7 @@ class SpeakerVocabulary:
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(orjson.dumps(self.speakers, option=orjson.OPT_INDENT_2) + b"\n")
+        path.write_text(json.dumps(self.speakers, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 @dataclass(frozen=True)
@@ -594,7 +593,7 @@ class SpeakerConsistencyScorer:
         torch = self._torch
         vectors: list[Any] = []
         with reference_manifest.open(encoding="utf-8") as handle:
-            rows = [orjson.loads(line) for line in handle if line.strip()]
+            rows = [json.loads(line) for line in handle if line.strip()]
         if not rows:
             raise ValueError(f"speaker consistency reference manifest is empty: {reference_manifest}")
         with torch.inference_mode():
