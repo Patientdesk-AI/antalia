@@ -548,7 +548,7 @@ def prepare_fastpitch_features(
         raise ValueError("num_workers must be positive")
     cfg = OmegaConf.load(config_path)
     feature_config = OmegaConf.to_container(cfg.featurizers, resolve=True)
-    feature_config_sha256 = hashlib.sha256(compact_sorted_json(feature_config).encode()).hexdigest()
+    feature_config_sha256 = hashlib.sha256(compact_sorted_json(feature_config)).hexdigest()
     manifests = [dataset_dir / f"{dataset_version}.{split}.jsonl" for split in ("train", "validation", "test")]
     fingerprint = {
         "feature_config_sha256": feature_config_sha256,
@@ -1111,9 +1111,10 @@ def _nemo_dataset_meta(manifest_path: Path, feature_dir: Path) -> dict[str, dict
 
 
 def _write_json_lines(path: Path, rows: Sequence[dict[str, object]]) -> None:
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
+    with path.open("wb") as handle:
         for row in rows:
-            handle.write(compact_sorted_json(row) + "\n")
+            handle.write(compact_sorted_json(row))
+            handle.write(b"\n")
 
 
 def _write_json(path: Path, payload: object) -> None:
